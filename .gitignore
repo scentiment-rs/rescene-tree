@@ -1,0 +1,10 @@
+node_modules
+dist
+blender/build
+__pycache__
+
+# 공개하지 않는 파일: 원본 상세 이미지(멤버 사진 포함)와 작업 메모
+sources
+RESCENE_LIGHTSTICK_2.jpg
+docs
+.claude

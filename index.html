@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RESCENE 굿즈 트리</title>
+<meta name="description" content="RESCENE 굿즈를 주렁주렁 단 크리스마스 트리. 돌려보고, 눌러보세요.">
+<meta name="theme-color" content="#0a1230">
+<meta property="og:url" content="https://scentiment-rs.github.io/rescene-tree/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="RESCENE 굿즈 트리">
+<meta property="og:description" content="굿즈를 주렁주렁 단 크리스마스 트리. 돌려보고, 눌러보세요.">
+<meta property="og:image" content="https://scentiment-rs.github.io/rescene-tree/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="scene" aria-label="RESCENE 굿즈를 단 3D 크리스마스 트리. 끌어서 돌리고, 굿즈를 누르면 이름이 나옵니다."></canvas>
+<header>
+  <h1>RESCENE 굿즈 트리</h1>
+  <p id="hint">끌어서 돌리고, 굿즈를 눌러보세요</p>
+</header>
+<section id="detail" aria-live="polite" hidden>
+  <div>
+    <h2 id="detail-name"></h2>
+    <p id="detail-version"></p>
+  </div>
+  <button id="detail-close" type="button" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</section>
+<footer>
+  <p>비공식 팬메이드이며 굿즈 이미지와 상표의 권리는 원저작권자에게 있음</p>
+  <button id="share" type="button">트리 공유하기</button>
+</footer>
+<p id="toast" role="status" hidden></p>
+<div id="fallback" hidden>
+  <img src="/og.jpg" alt="RESCENE 굿즈를 단 크리스마스 트리">
+  <p>이 브라우저에서는 3D 트리를 볼 수 없어요. 다른 브라우저로 열어보세요.</p>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
