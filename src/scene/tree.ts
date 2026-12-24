@@ -1,10 +1,12 @@
 import {
   BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide,
-  Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, SphereGeometry, SRGBColorSpace,
+  Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, SphereGeometry, SRGBColorSpace,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TREE, treeRadius } from '../data/layout.ts';
 import { createRandom } from './random.ts';
+
+const SNOW = new Color('#8fa5d6').multiply(new Color(1.11, 1.08, 1.03));
 
 /** 솔잎이 촘촘한 잔가지 하나. +Z로 뻗고 길이는 1이며, 윗면과 끝에 눈이 앉아 있다. */
 function sprigGeometry(): BufferGeometry {
@@ -64,7 +66,7 @@ function branches(): InstancedMesh {
   }
   const mesh = new InstancedMesh(
     sprigGeometry(),
-    new MeshStandardMaterial({ vertexColors: true, side: DoubleSide, roughness: 0.9 }),
+    new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, color: new Color(1.28, 1.06, 1.11) }),
     spots.length,
   );
   const o = new Object3D();
@@ -87,12 +89,12 @@ export function createTree(): Group {
   const height = TREE.top - TREE.bottom;
   const core = new Mesh(
     new ConeGeometry(TREE.bottomRadius * 0.74, height * 0.98, 40, 1, true),
-    new MeshStandardMaterial({ color: '#0b2320', roughness: 1 }),
+    new MeshLambertMaterial({ color: '#0b2320' }),
   );
   core.position.y = TREE.bottom + height * 0.47;
   const trunk = new Mesh(
     new CylinderGeometry(0.38, 0.5, 1.9, 14),
-    new MeshStandardMaterial({ color: '#4a3527', roughness: 1 }),
+    new MeshLambertMaterial({ color: '#4a3527' }),
   );
   trunk.position.y = 0.75;
   group.add(core, trunk, branches());
@@ -123,11 +125,11 @@ export function createGround(): Group {
   const group = new Group();
   const ground = new Mesh(
     new CircleGeometry(140, 72).rotateX(-Math.PI / 2),
-    new MeshStandardMaterial({ color: '#8fa5d6', roughness: 1 }),
+    new MeshLambertMaterial({ color: SNOW }),
   );
   const mound = new Mesh(
     new SphereGeometry(1, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2),
-    new MeshStandardMaterial({ color: '#8fa5d6', roughness: 1 }),
+    new MeshLambertMaterial({ color: SNOW }),
   );
   mound.scale.set(16, 0.5, 16);
   mound.position.y = -0.06;
@@ -143,7 +145,7 @@ export function createGround(): Group {
   group.add(ground, mound, glow);
 
   const random = createRandom(90);
-  const forest = new InstancedMesh(pineGeometry(), new MeshStandardMaterial({ roughness: 1, flatShading: true }), 170);
+  const forest = new InstancedMesh(pineGeometry(), new MeshLambertMaterial({ flatShading: true }), 170);
   const o = new Object3D();
   const color = new Color();
   for (let i = 0; i < forest.count; i++) {

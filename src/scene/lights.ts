@@ -81,7 +81,7 @@ export function createBulbs(): { object: Object3D; update(dt: number): void } {
 export function createBalls(list: Ornament[], placements: Placement[]): InstancedMesh {
   const spots = fillers(list, placements, 90, 0.16);
   const mesh = new InstancedMesh(
-    new SphereGeometry(0.17, 20, 14),
+    new SphereGeometry(0.17, 16, 12),
     new MeshStandardMaterial({ roughness: 0.18, metalness: 0.75 }),
     spots.length,
   );

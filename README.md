@@ -69,3 +69,8 @@ blender --background --python blender/goods.py -- keyring-a coaster
 | `topper` | 꼭대기 장식. 하나만 가능 |
 
 자리를 처음부터 다시 정하려면 `src/data/placements.json`을 지우고 `npm run layout`을 실행합니다.
+
+## 속도 확인하기
+
+주소 끝에 `?fps`를 붙이면 왼쪽 위에 초당 프레임 수, 가장 오래 걸린 프레임, 지금 해상도 배율이 나옵니다.
+멀리 있는 굿즈는 자동으로 간단한 모양으로 그리고(`src/scene/visible.ts`), 느린 기기에서는 해상도를 조금 낮춥니다(`src/scene/quality.ts`).

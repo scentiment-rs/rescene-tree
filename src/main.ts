@@ -8,10 +8,13 @@ import arranged from './data/placements.json';
 import type { Ornament } from './data/types.ts';
 import { createBalls, createBulbs, createLights } from './scene/lights.ts';
 import { loadOrnaments, type Asset } from './scene/ornaments.ts';
+import { Quality } from './scene/quality.ts';
 import { createSky, createSnow } from './scene/snow.ts';
 import { createGround, createTree } from './scene/tree.ts';
 import { View } from './scene/view.ts';
+import { createCuller } from './scene/visible.ts';
 import { createDetail } from './ui/detail.ts';
+import { createMeter } from './ui/meter.ts';
 import { isTap, type Press } from './ui/picking.ts';
 import { setupShare } from './ui/share.ts';
 
@@ -69,9 +72,12 @@ function start(renderer: WebGLRenderer) {
 
   let goods = new Group();
   let topper: Object3D | undefined;
-  loadOrnaments(list, placements, loadAsset).then((result) => {
+  let cull: Awaited<ReturnType<typeof createCuller>> | undefined;
+  loadOrnaments(list, placements, loadAsset).then(async (result) => {
     ({ group: goods, topper } = result);
     scene.add(goods);
+    renderer.compile(scene, view.camera);
+    cull = await createCuller(goods);
     if (result.failed.length) console.warn('불러오지 못한 굿즈:', result.failed.join(', '));
     document.body.dataset.ready = 'true';
   });
@@ -129,18 +135,24 @@ function start(renderer: WebGLRenderer) {
     if (e.pointerType === 'mouse' && !e.buttons) canvas.classList.toggle('pointing', !!pick(e.clientX, e.clientY));
   });
 
+  const quality = new Quality(Math.min(devicePixelRatio, 2));
   const resize = () => {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setPixelRatio(quality.ratio);
     renderer.setSize(innerWidth, innerHeight, false);
     view.resize(innerWidth, innerHeight);
   };
   addEventListener('resize', resize);
   resize();
 
+  // 주소 끝에 ?fps를 붙이면 속도를 보여준다
+  const meter = new URLSearchParams(location.search).has('fps') ? createMeter() : undefined;
   let last = performance.now();
   renderer.setAnimationLoop((now: number) => {
-    const dt = Math.min(0.1, (now - last) / 1000);
+    const ms = now - last;
+    const dt = Math.min(0.1, ms / 1000);
     last = now;
+    if (cull && quality.sample(ms)) resize();
+    meter?.(ms, quality.ratio);
     view.update(dt);
     snow.update(dt);
     if (!reduced) bulbs.update(dt);
@@ -149,8 +161,10 @@ function start(renderer: WebGLRenderer) {
     const away = view.camera.position.length();
     fog.near = away + 8;
     fog.far = away + 85;
+    view.camera.updateMatrixWorld();
+    cull?.(view.camera);
     renderer.render(scene, view.camera);
   });
 
-  if (import.meta.env.DEV) Object.assign(window, { __tree: { view, renderer, scene, goods: () => goods, pick, open, close } });
+  if (import.meta.env.DEV) Object.assign(window, { __tree: { view, renderer, scene, goods: () => goods, pick, open, close, cull: () => cull } });
 }
