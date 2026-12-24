@@ -74,3 +74,12 @@ blender --background --python blender/goods.py -- keyring-a coaster
 
 주소 끝에 `?fps`를 붙이면 왼쪽 위에 초당 프레임 수, 가장 오래 걸린 프레임, 지금 해상도 배율이 나옵니다.
 멀리 있는 굿즈는 자동으로 간단한 모양으로 그리고(`src/scene/visible.ts`), 느린 기기에서는 해상도를 조금 낮춥니다(`src/scene/quality.ts`).
+
+## 팬 기능
+
+- **응원봉**: 버튼이나 꼭대기 응원봉을 누르면 전구가 물결칩니다. 색과 세기는 `src/scene/mood.ts`에 있습니다.
+- **최애**: 멤버 이름과 색, 짝인 인형은 `src/data/members.ts`에 있습니다. `ornaments.json`에서 `member`가 적힌 굿즈가 앞으로 옵니다.
+- **도감**: 그림은 `public/thumbs/<id>.webp`를 씁니다. 굿즈를 추가하면 `python tools/export_thumbs.py <id>`로 만드세요.
+- **사진**: 1080×1920 이미지를 `src/ui/photo.ts`에서 만듭니다.
+- **꾸미기**: 트리는 서버에 저장되지 않고 링크(`#tree=...`)에 담깁니다. 굿즈의 `id`를 바꾸면 예전 링크에서 그 굿즈가 빠지니 `id`는 바꾸지 마세요.
+- 최애, 도감, 닉네임, 마지막으로 꾸민 트리는 보는 사람의 브라우저에만 남습니다.

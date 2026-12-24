@@ -1,6 +1,7 @@
 import type { Ornament } from '../data/types.ts';
+import { $ } from './dom.ts';
 
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
 
 /** 굿즈 이름표. 닫기 버튼과 Esc는 onClose로 알린다. */
 export function createDetail(onClose: () => void) {

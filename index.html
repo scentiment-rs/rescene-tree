@@ -18,20 +18,67 @@
 <body>
 <canvas id="scene" aria-label="RESCENE 굿즈를 단 3D 크리스마스 트리. 끌어서 돌리고, 굿즈를 누르면 이름이 나옵니다."></canvas>
 <header>
-  <h1>RESCENE 굿즈 트리</h1>
+  <h1 id="title">RESCENE 굿즈 트리</h1>
   <p id="hint">끌어서 돌리고, 굿즈를 눌러보세요</p>
+  <button id="original" type="button" hidden>원래 트리 보기</button>
 </header>
 <section id="detail" aria-live="polite" hidden>
   <div>
     <h2 id="detail-name"></h2>
     <p id="detail-version"></p>
   </div>
-  <button id="detail-close" type="button" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <button id="detail-close" class="icon" type="button" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 </section>
 <footer>
+  <nav aria-label="트리 즐기기">
+    <button id="cheer" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l2 5-3 4H9L6 9zM10 13l.6 8h2.8l.6-8M12 1v1"/></svg>응원봉</button>
+    <button id="favorite" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15 4 9.2A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 8 2.2C20 15 12 20 12 20z"/></svg><span id="favorite-label">최애</span></button>
+    <button id="dex" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>도감 <b id="dex-count"></b></span></button>
+    <button id="edit" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l4 5h-2l4 5h-2l4 5H4l4-5H6l4-5H8zM12 18v3"/></svg>꾸미기</button>
+    <button id="photo" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4l1.5-2.5h5L16 8h4v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg>사진</button>
+    <button id="share" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.5L12 3.5l4 4M6 11H5v9h14v-9h-1"/></svg>공유</button>
+  </nav>
   <p>비공식 팬메이드이며 굿즈 이미지와 상표의 권리는 원저작권자에게 있음</p>
-  <button id="share" type="button">트리 공유하기</button>
 </footer>
+
+<section id="editor" aria-label="트리 꾸미기" hidden>
+  <div class="row">
+    <p id="editor-message" aria-live="polite"></p>
+    <button id="editor-auto" class="small" type="button">알아서 달기</button>
+    <button id="editor-remove" class="small" type="button">떼기</button>
+  </div>
+  <div id="editor-tray" role="group" aria-label="달 굿즈 고르기"></div>
+  <div class="row">
+    <button id="editor-cancel" class="small" type="button">그만두기</button>
+    <button id="editor-undo" class="small" type="button">되돌리기</button>
+    <button id="editor-clear" class="small" type="button">모두 떼기</button>
+    <button id="editor-done" class="main" type="button">완료</button>
+  </div>
+</section>
+
+<dialog id="favorite-sheet" aria-labelledby="favorite-title">
+  <form method="dialog"><h2 id="favorite-title">최애를 골라주세요</h2><button class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+  <p>고른 멤버의 굿즈가 앞으로 오고, 조명이 바뀌어요.</p>
+  <div id="favorite-list"></div>
+</dialog>
+<dialog id="dex-sheet" aria-labelledby="dex-title">
+  <form method="dialog"><h2 id="dex-title">굿즈 도감</h2><button class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+  <p id="dex-progress"></p>
+  <button id="dex-party" class="main" type="button" hidden>축하 연출 다시 보기</button>
+  <ul id="dex-list"></ul>
+</dialog>
+<dialog id="photo-sheet" aria-labelledby="photo-title">
+  <form method="dialog"><h2 id="photo-title">트리 사진</h2><button class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+  <img id="photo-image" alt="지금 보고 있는 트리 사진">
+  <label>닉네임 (선택)<input id="photo-name" type="text" autocomplete="off" enterkeyhint="done"></label>
+  <button id="photo-save" class="main" type="button">사진 저장하기</button>
+</dialog>
+<dialog id="finish-sheet" aria-labelledby="finish-title">
+  <form method="dialog"><h2 id="finish-title">나만의 트리 완성</h2><button class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+  <p>링크를 받은 사람도 이 트리를 그대로 볼 수 있어요.</p>
+  <label>닉네임 (선택)<input id="finish-name" type="text" autocomplete="off" enterkeyhint="done"></label>
+  <button id="finish-share" class="main" type="button">트리 링크 공유하기</button>
+</dialog>
 <p id="toast" role="status" hidden></p>
 <div id="fallback" hidden>
   <img src="/og.jpg" alt="RESCENE 굿즈를 단 크리스마스 트리">

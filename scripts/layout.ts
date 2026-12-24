@@ -20,5 +20,6 @@ const { scale, placements, unplaced } = layout(list, previous);
 writeFileSync(url(TARGET), `{ "scale": ${scale}, "placements": [\n${placements.map((p) => `  ${JSON.stringify(p)}`).join(',\n')}\n] }\n`);
 
 console.log(`굿즈 ${list.length}종, 트리에 ${placements.length}개를 달았습니다.`);
+for (const o of list) if (!existsSync(url(`public/thumbs/${o.id}.webp`))) console.warn(`도감에 쓸 그림이 없습니다: python tools/export_thumbs.py ${o.id}`);
 if (scale < 1) console.log(`자리를 만들려고 굿즈 크기를 ${Math.round(scale * 100)}%로 줄였습니다.`);
 for (const u of unplaced) console.warn(`자리가 모자라 ${u.id} ${u.missing}개를 달지 못했습니다.`);

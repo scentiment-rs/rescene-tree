@@ -8,41 +8,51 @@ import type { Ornament, Placement } from '../data/types.ts';
 const GLOW = {
   vertexShader: `
     attribute vec3 tint; attribute vec2 look; uniform float time; uniform float scale;
-    varying vec3 color; varying float power;
+    uniform vec3 theme; uniform float themed; uniform float cheer; uniform float rainbow;
+    varying vec3 color; varying float power; varying float white;
     void main() {
-      color = tint;
+      float crown = step(3.0, look.x);
+      float wave = 0.5 + 0.5 * sin(position.y * 1.5 - time * 4.2);
+      float mine = max(crown, step(0.5, fract(look.y * 7.0)));
+      color = mix(tint, theme, max(themed * mine, cheer));
+      vec3 hue = clamp(abs(mod((position.y * 0.09 - time * 0.22) * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+      color = mix(color, mix(vec3(1.0), hue, 0.75), rainbow);
       power = 0.72 + 0.28 * sin(time * (0.8 + look.y) + look.y * 50.0);
+      power = mix(power, mix(0.35 + 0.95 * wave, 1.0, crown), cheer);
+      white = 1.0 - 0.6 * cheer;
       vec4 mv = modelViewMatrix * vec4(position, 1.0);
       gl_Position = projectionMatrix * mv;
-      gl_PointSize = scale * look.x / -mv.z;
+      gl_PointSize = scale * look.x * (1.0 + cheer * mix(0.3 + wave * 0.9, 0.35, crown)) / -mv.z;
     }`,
   fragmentShader: `
-    varying vec3 color; varying float power;
+    varying vec3 color; varying float power; varying float white;
     void main() {
       float d = length(gl_PointCoord - 0.5) * 2.0;
       float halo = pow(max(0.0, 1.0 - d), 2.6);
       float core = smoothstep(0.16, 0.06, d);
-      gl_FragColor = vec4(mix(color, vec3(1.0, 0.97, 0.88), core), (halo * 0.55 + core) * power);
+      gl_FragColor = vec4(mix(color, vec3(1.0, 0.97, 0.88), core * white), (halo * 0.55 + core) * power);
     }`,
 };
 
 /** 장면 전체 조명. 굿즈가 늘 잘 보이도록 주광은 카메라에 따로 붙인다. */
-export function createLights(): Group {
+export function createLights() {
   const group = new Group();
   group.add(new HemisphereLight('#a9bdf0', '#3c3a56', 0.75));
+  const warms: PointLight[] = [];
   for (const [x, z] of [[3.4, 6.4], [-7.2, -0.6], [3.8, -6.2]]) {
     const warm = new PointLight('#ffb968', 13, 13, 1.7);
     warm.position.set(x, 5, z);
     group.add(warm);
+    warms.push(warm);
   }
   const crown = new PointLight('#ff6fae', 16, 9, 1.8);
   crown.position.set(0, TREE.top + 3.2, 0);
   group.add(crown);
-  return group;
+  return { group, crown, warms };
 }
 
 /** 전구 줄과 꼭대기 응원봉의 분홍빛 */
-export function createBulbs(): { object: Object3D; update(dt: number): void } {
+export function createBulbs() {
   const spots: number[] = [];
   const tints: number[] = [];
   const looks: number[] = [];
@@ -68,13 +78,16 @@ export function createBulbs(): { object: Object3D; update(dt: number): void } {
   g.setAttribute('look', new BufferAttribute(new Float32Array(looks), 2));
   const material = new ShaderMaterial({
     ...GLOW, transparent: true, depthWrite: false, blending: AdditiveBlending,
-    uniforms: { time: { value: 0 }, scale: { value: 1 } },
+    uniforms: {
+      time: { value: 0 }, scale: { value: 1 },
+      theme: { value: new Color('#ff5fa2') }, themed: { value: 0 }, cheer: { value: 0 }, rainbow: { value: 0 },
+    },
   });
   const points = new Points(g, material);
   points.onBeforeRender = (renderer) => {
     material.uniforms.scale.value = renderer.domElement.height * 1.6;
   };
-  return { object: points, update: (dt) => { material.uniforms.time.value += dt; } };
+  return { object: points, uniforms: material.uniforms, update: (dt: number) => { material.uniforms.time.value += dt; } };
 }
 
 /** 굿즈 사이를 채우는 유리 볼 */

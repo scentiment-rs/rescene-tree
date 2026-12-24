@@ -1,5 +1,5 @@
 import {
-  Box3, BufferGeometry, Color, CylinderGeometry, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial,
+  Box3, BufferGeometry, Color, CylinderGeometry, Euler, Group, InstancedMesh, type Material, Matrix4, Mesh, MeshStandardMaterial,
   Object3D, PlaneGeometry, Quaternion, Texture, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -93,77 +93,85 @@ function fitModel(o: Ornament, model: Object3D): { model: Object3D; height: numb
   return { model: holder, height: extent.y * scale };
 }
 
-/** 같은 모델은 몇 개를 달아도 재질마다 한 번에 그린다. */
-function modelMeshes(model: Object3D, matrices: Matrix4[]): InstancedMesh[] {
-  const meshes: InstancedMesh[] = [];
+type Part = { geometry: BufferGeometry; material: Material | Material[] };
+type Ready = { o: Ornament; height: number; parts: Part[] };
+
+/** 모델을 굿즈 크기에 맞춘 조각들로 펼친다. 몇 개를 달아도 조각마다 한 번에 그린다. */
+function modelParts(model: Object3D): Part[] {
+  const parts: Part[] = [];
   model.updateMatrixWorld(true);
   model.traverse((part) => {
-    if (!(part instanceof Mesh)) return;
-    const mesh = new InstancedMesh((part.geometry as BufferGeometry).clone().applyMatrix4(part.matrixWorld), part.material, matrices.length);
-    matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
-    meshes.push(mesh);
+    if (part instanceof Mesh) parts.push({ geometry: (part.geometry as BufferGeometry).clone().applyMatrix4(part.matrixWorld), material: part.material });
   });
-  return meshes;
+  return parts;
 }
 
-function strings(tops: Matrix4[]): InstancedMesh {
-  const mesh = new InstancedMesh(
-    new CylinderGeometry(0.009, 0.009, 0.34, 5).translate(0, 0.17, 0),
-    new MeshStandardMaterial({ color: new Color('#f3d9a4'), roughness: 0.4, metalness: 0.4 }),
-    tops.length,
-  );
-  tops.forEach((m, i) => mesh.setMatrixAt(i, m));
+const STRING: Part = {
+  geometry: new CylinderGeometry(0.009, 0.009, 0.34, 5).translate(0, 0.17, 0),
+  material: new MeshStandardMaterial({ color: new Color('#f3d9a4'), roughness: 0.4, metalness: 0.4 }),
+};
+
+function instances({ geometry, material }: Part, matrices: Matrix4[]): InstancedMesh {
+  const mesh = new InstancedMesh(geometry, material, matrices.length);
+  matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
   return mesh;
 }
 
-/** 굿즈를 불러와 트리에 단다. 못 불러온 굿즈는 빼고 id를 failed로 알려준다. */
+/** 굿즈를 불러와 트리에 단다. 못 불러온 굿즈는 빼고 id를 failed로 알려준다. arrange로 언제든 다시 달 수 있다. */
 export async function loadOrnaments(list: Ornament[], placements: Placement[], load: Loader) {
   const group = new Group();
   const failed: string[] = [];
-  const tops: Matrix4[] = [];
+  const ready = new Map<string, Ready>();
   let topper: Object3D | undefined;
 
-  const loaded = await Promise.allSettled(list.filter((o) => o.count > 0).map(async (o) => ({ o, asset: await load(o) })));
   const wanted = list.filter((o) => o.count > 0);
+  const loaded = await Promise.allSettled(wanted.map((o) => load(o)));
   loaded.forEach((result, i) => {
+    const o = wanted[i];
     if (result.status === 'rejected') {
-      failed.push(wanted[i].id);
+      failed.push(o.id);
       return;
     }
-    const { o, asset } = result.value;
+    const asset = result.value;
     const isPhoto = asset instanceof Texture;
     const fitted = isPhoto ? undefined : fitModel(o, asset);
     const height = fitted ? fitted.height : photoSize(o, asset as Texture).height;
-
-    if (o.topper) {
-      const object = fitted ? fitted.model : photoMesh(o, asset as Texture, 1);
-      if (object instanceof InstancedMesh) object.setMatrixAt(0, new Matrix4());
-      topper = new Group().add(object);
-      topper.position.y = TREE.top - 0.6 + height / 2;
-      topper.userData = { ornamentId: o.id, facesCamera: isPhoto };
-      group.add(topper);
+    if (!o.topper) {
+      ready.set(o.id, { o, height, parts: fitted ? modelParts(fitted.model) : [photoMesh(o, asset as Texture, 1)] });
       return;
     }
+    const object = fitted ? fitted.model : photoMesh(o, asset as Texture, 1);
+    if (object instanceof InstancedMesh) object.setMatrixAt(0, new Matrix4());
+    topper = new Group().add(object);
+    topper.position.y = TREE.top - 0.6 + height / 2;
+    topper.userData = { ornamentId: o.id, facesCamera: isPhoto };
+    group.add(topper);
+  });
 
-    const matrices = placements.filter((p) => p.id === o.id).map((p) => hangingMatrix(p, height));
-    if (!matrices.length) return;
-    for (const m of matrices)
-      tops.push(m.clone().multiply(new Matrix4().compose(
-        new Vector3(0, height / 2 - 0.03, 0),
-        new Quaternion().setFromEuler(new Euler(-0.75, 0, 0)),
-        new Vector3(1, 1, 1),
-      )));
-    if (isPhoto) {
-      const mesh = photoMesh(o, asset, matrices.length);
-      matrices.forEach((m, j) => mesh.setMatrixAt(j, m));
-      group.add(mesh);
-    } else {
-      for (const mesh of modelMeshes(fitted!.model, matrices)) {
+  let hung: InstancedMesh[] = [];
+  function arrange(next: Placement[]) {
+    group.remove(...hung);
+    for (const mesh of hung) mesh.dispose();
+    hung = [];
+    const tops: Matrix4[] = [];
+    for (const { o, height, parts } of ready.values()) {
+      const matrices = next.filter((p) => p.id === o.id).map((p) => hangingMatrix(p, height));
+      if (!matrices.length) continue;
+      for (const m of matrices)
+        tops.push(m.clone().multiply(new Matrix4().compose(
+          new Vector3(0, height / 2 - 0.03, 0),
+          new Quaternion().setFromEuler(new Euler(-0.75, 0, 0)),
+          new Vector3(1, 1, 1),
+        )));
+      for (const part of parts) {
+        const mesh = instances(part, matrices);
         mesh.userData.ornamentId = o.id;
-        group.add(mesh);
+        hung.push(mesh);
       }
     }
-  });
-  if (tops.length) group.add(strings(tops));
-  return { group, failed, topper };
+    if (tops.length) hung.push(instances(STRING, tops));
+    if (hung.length) group.add(...hung);
+  }
+  arrange(placements);
+  return { group, failed, topper, arrange, heightOf: (id: string) => ready.get(id)?.height ?? 1 };
 }

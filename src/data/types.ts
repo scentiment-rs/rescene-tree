@@ -16,6 +16,8 @@ export type Ornament = {
   finish?: 'matte' | 'metal' | 'acrylic';
   /** 직접 지정한 자리. 앞에서부터 하나씩 쓰인다 */
   pin?: Pin[];
+  /** 멤버 굿즈면 members.ts의 id. 최애로 고르면 앞으로 온다 */
+  member?: string;
   /** 꼭대기 장식. 목록 전체에 하나만 */
   topper?: true;
 };

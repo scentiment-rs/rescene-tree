@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, Group, Mesh, NormalBlending, type Object3D, Points,
+  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, Group, Mesh, NormalBlending, Points,
   ShaderMaterial, SphereGeometry,
 } from 'three';
 import { createRandom } from './random.ts';
@@ -7,7 +7,7 @@ import { createRandom } from './random.ts';
 const HEIGHT = 18;
 
 /** 내리는 눈. 움직임은 셰이더에서 계산한다. */
-export function createSnow(reduced: boolean): { object: Object3D; update(dt: number): void } {
+export function createSnow(reduced: boolean) {
   const random = createRandom(3);
   const count = reduced ? 160 : 800;
   const position = new Float32Array(count * 3);
@@ -23,9 +23,9 @@ export function createSnow(reduced: boolean): { object: Object3D; update(dt: num
   g.setAttribute('seed', new BufferAttribute(seed, 2));
   const material = new ShaderMaterial({
     transparent: true, depthWrite: false, blending: NormalBlending,
-    uniforms: { time: { value: 0 }, scale: { value: 1 } },
+    uniforms: { time: { value: 0 }, scale: { value: 1 }, gold: { value: 0 } },
     vertexShader: `
-      attribute vec2 seed; uniform float time; uniform float scale; varying float fade;
+      attribute vec2 seed; uniform float time; uniform float scale; uniform float gold; varying float fade;
       void main() {
         vec3 p = position;
         p.y = mod(p.y - time * (0.45 + seed.x * 0.55), ${HEIGHT.toFixed(1)});
@@ -33,14 +33,16 @@ export function createSnow(reduced: boolean): { object: Object3D; update(dt: num
         p.z += cos(time * 0.4 + seed.x * 40.0) * 0.4;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = min(scale * (0.05 + seed.y * 0.07) / -mv.z, 22.0);
+        gl_PointSize = min(scale * (0.05 + seed.y * 0.07) * (1.0 + gold * 0.9) / -mv.z, 30.0);
         fade = smoothstep(0.0, 1.5, p.y) * smoothstep(${HEIGHT.toFixed(1)}, ${(HEIGHT - 2).toFixed(1)}, p.y) * smoothstep(2.0, 6.0, -mv.z);
       }`,
     fragmentShader: `
-      varying float fade;
+      varying float fade; uniform float gold;
       void main() {
-        float d = length(gl_PointCoord - 0.5);
-        gl_FragColor = vec4(0.94, 0.97, 1.0, smoothstep(0.5, 0.1, d) * 0.8 * fade);
+        vec2 p = abs(gl_PointCoord - 0.5);
+        float dotted = smoothstep(0.5, 0.1, length(p));
+        float star = smoothstep(0.62, 0.3, sqrt(p.x) + sqrt(p.y));
+        gl_FragColor = vec4(mix(vec3(0.94, 0.97, 1.0), vec3(1.0, 0.82, 0.4), gold), mix(dotted, star, gold) * 0.8 * fade);
       }`,
   });
   const points = new Points(g, material);
@@ -48,7 +50,7 @@ export function createSnow(reduced: boolean): { object: Object3D; update(dt: num
   points.onBeforeRender = (renderer) => {
     material.uniforms.scale.value = renderer.domElement.height * 1.6;
   };
-  return { object: points, update: (dt) => { material.uniforms.time.value += dt * (reduced ? 0.4 : 1); } };
+  return { object: points, uniforms: material.uniforms, update: (dt: number) => { material.uniforms.time.value += dt * (reduced ? 0.4 : 1); } };
 }
 
 /** 위는 짙은 남색, 지평선은 푸르스름한 밤하늘과 별 */

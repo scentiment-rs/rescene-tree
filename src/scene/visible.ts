@@ -23,8 +23,18 @@ export function isSeen(at: Vector3, radius: number, eye: Vector3, frustum: Frust
 
 const NEAR = 13;
 
+/** 간단한 모양을 만드는 도구가 준비되면 끝난다 */
+export const simplifierReady = MeshoptSimplifier.ready;
+const made = new WeakMap<BufferGeometry, BufferGeometry>();
+
 /** 멀리서 볼 때 쓰는 간단한 모양. 정점은 원본과 함께 쓰고 삼각형 목록만 줄인다. */
 export function simplified(full: BufferGeometry): BufferGeometry {
+  let far = made.get(full);
+  if (!far) made.set(full, far = simplify(full));
+  return far;
+}
+
+function simplify(full: BufferGeometry): BufferGeometry {
   const { position } = full.attributes;
   if (!full.index || !(position.array instanceof Float32Array) || full.index.count < 900) return full;
   const from = new Uint32Array(full.index.array);
@@ -37,49 +47,71 @@ export function simplified(full: BufferGeometry): BufferGeometry {
   return far;
 }
 
+export type Culler = ReturnType<typeof createCuller>;
+
 /** 보이는 굿즈만, 멀면 간단한 모양으로 그리게 한다. 보이는 목록이 바뀔 때만 GPU로 다시 보낸다. */
-export async function createCuller(goods: Object3D): Promise<(camera: Camera) => void> {
-  await MeshoptSimplifier.ready;
+export function createCuller(goods: Object3D) {
   const items = goods.children
     .filter((c): c is InstancedMesh => c instanceof InstancedMesh && !!c.userData.ornamentId)
     .map((mesh) => {
       mesh.computeBoundingSphere(); // 줄이기 전에 전체 범위를 구해 둔다
+      mesh.boundingSphere!.radius += 0.5; // 흔들리거나 폴짝 뛸 여유
       mesh.geometry.computeBoundingSphere();
       const { center, radius } = mesh.geometry.boundingSphere!;
       const spots = Array.from({ length: mesh.count }, (_, i) => {
         const matrix = new Matrix4();
         mesh.getMatrixAt(i, matrix);
-        return { matrix, at: new Vector3().setFromMatrixPosition(matrix) };
+        return { matrix, home: matrix.clone(), at: new Vector3().setFromMatrixPosition(matrix) };
       });
-      return { mesh, near: mesh.geometry, far: simplified(mesh.geometry), spots, radius: center.length() + radius, shown: (1 << spots.length) - 1 };
+      return { mesh, near: mesh.geometry, far: simplified(mesh.geometry), spots, radius: center.length() + radius, shown: [] as number[], dirty: true };
     });
   // 꼭대기 응원봉처럼 하나뿐인 굿즈는 모양만 바꾼다
   const single: { mesh: Mesh; near: BufferGeometry; far: BufferGeometry }[] = [];
   goods.children.filter((c) => c.userData.ornamentId && !(c instanceof InstancedMesh)).forEach((c) => c.traverse((mesh) => {
-    if (mesh instanceof Mesh) single.push({ mesh, near: mesh.geometry, far: simplified(mesh.geometry) });
+    if (!(mesh instanceof Mesh)) return;
+    const near: BufferGeometry = mesh.userData.near ??= mesh.geometry;
+    single.push({ mesh, near, far: simplified(near) });
   }));
   const at = new Vector3();
-  return (camera) => {
-    for (const { mesh, near, far } of single) {
-      mesh.geometry = at.setFromMatrixPosition(mesh.matrixWorld).distanceTo(camera.position) < NEAR ? near : far;
-    }
-    const frustum = frustumOf(camera);
-    for (const item of items) {
-      let shown = 0;
-      let close = false;
-      item.spots.forEach((s, i) => {
-        if (!isSeen(s.at, item.radius, camera.position, frustum)) return;
-        shown |= 1 << i;
-        close ||= s.at.distanceTo(camera.position) < NEAR;
-      });
-      item.mesh.geometry = close ? item.near : item.far;
-      if (shown === item.shown) continue;
-      item.shown = shown;
-      let n = 0;
-      item.spots.forEach((s, i) => { if (shown & (1 << i)) item.mesh.setMatrixAt(n++, s.matrix); });
-      item.mesh.count = n;
-      item.mesh.visible = n > 0;
-      item.mesh.instanceMatrix.needsUpdate = true;
-    }
+  const of = (id: string) => items.filter((item) => item.mesh.userData.ornamentId === id);
+
+  return {
+    /** fine이면 멀어도 정밀한 모양으로 그린다 */
+    update(camera: Camera, fine = false) {
+      for (const { mesh, near, far } of single) {
+        mesh.geometry = fine || at.setFromMatrixPosition(mesh.matrixWorld).distanceTo(camera.position) < NEAR ? near : far;
+      }
+      const frustum = frustumOf(camera);
+      for (const item of items) {
+        const shown: number[] = [];
+        let close = fine;
+        item.spots.forEach((s, i) => {
+          if (!isSeen(s.at, item.radius, camera.position, frustum)) return;
+          shown.push(i);
+          close ||= s.at.distanceTo(camera.position) < NEAR;
+        });
+        item.mesh.geometry = close ? item.near : item.far;
+        if (!item.dirty && shown.length === item.shown.length && shown.every((n, i) => n === item.shown[i])) continue;
+        item.shown = shown;
+        item.dirty = false;
+        shown.forEach((n, i) => item.mesh.setMatrixAt(i, item.spots[n].matrix));
+        item.mesh.count = shown.length;
+        item.mesh.visible = shown.length > 0;
+        item.mesh.instanceMatrix.needsUpdate = true;
+      }
+    },
+    /** 지금 그려진 순서를 같은 굿즈 가운데 몇 번째인지로 바꾼다 */
+    which: (mesh: Object3D, instance: number) => items.find((item) => item.mesh === mesh)?.shown[instance],
+    homes: (id: string) => of(id)[0]?.spots.map((s) => s.home) ?? [],
+    /** 굿즈 하나를 제자리에서 움직인다. local을 빼면 제자리로 돌아온다 */
+    move(id: string, index: number, local?: Matrix4) {
+      for (const item of of(id)) {
+        const spot = item.spots[index];
+        if (!spot) continue;
+        spot.matrix.copy(spot.home);
+        if (local) spot.matrix.multiply(local);
+        item.dirty = true;
+      }
+    },
   };
 }
